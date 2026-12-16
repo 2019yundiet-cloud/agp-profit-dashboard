@@ -483,6 +483,9 @@
               <div class="formula-row"><span>└ Google Ads 광고비</span><strong id="fGoogleAdsSpend">₩0</strong></div>
               <div class="formula-row"><span>└ Naver SearchAd 광고비</span><strong id="fNaverSearchAdSpend">₩0</strong></div>
               <div class="formula-row"><span>└ CRM 메시지 (문자·카카오)</span><strong id="fCrmMessageSpend">₩0</strong></div>
+              <div class="formula-row"><span>- 협찬비 (제품+배송)</span><strong id="fSponsorCost">₩0</strong></div>
+              <div class="formula-row"><span>└ 협찬 제품 금액 (원가)</span><strong id="fSponsorProduct">₩0</strong></div>
+              <div class="formula-row"><span id="fSponsorShippingLabel">└ 협찬 배송비</span><strong id="fSponsorShipping">₩0</strong></div>
               <div class="formula-row"><span>- 매출기준 운영 변동비 11.09%</span><strong id="fOperatingVariableCost">₩0</strong></div>
               <div class="formula-row"><span>= 고정비 전 순수익</span><strong id="fNetProfit">₩0</strong></div>
               <div class="formula-row"><span id="fMtdTargetLabel">- 누적 BEP 목표</span><strong id="fMtdTarget">₩0</strong></div>
@@ -526,6 +529,10 @@
             <div><div class="label">Google Ads 광고비</div><div class="value" id="googleAdsSpend">₩0</div></div>
             <div><div class="label">네이버 광고비 (SearchAd+ADVoost)</div><div class="value" id="naverSearchAdSpend">₩0</div></div>
             <div><div class="label">CRM 메시지 (문자·카카오)</div><div class="value" id="crmMessageSpend">₩0</div></div>
+            <div><div class="label">협찬비 합계</div><div class="value" id="sponsorCost">₩0</div></div>
+            <div><div class="label">협찬 제품 금액 (원가)</div><div class="value" id="sponsorProduct">₩0</div></div>
+            <div><div class="label">협찬 배송비</div><div class="value" id="sponsorShipping">₩0</div></div>
+            <div><div class="label">협찬 배송 건수</div><div class="value" id="sponsorShipments">0건</div></div>
             <div><div class="label">주문 실측 차감액</div><div class="value" id="totalVariableCost">₩0</div></div>
             <div><div class="label">총 배송비</div><div class="value" id="totalDeliveryFee">₩0</div></div>
             <div><div class="label">매출기준 운영 변동비(11.09%)</div><div class="value" id="operatingVariableCost">₩0</div></div>
@@ -566,6 +573,11 @@
             <div class="label">- 총 광고비</div>
             <div class="value bad" id="bridgeAds">₩0</div>
             <div class="bridge-op" id="bridgeAdsNote">Meta + Google Ads + Naver SearchAd 매일 차감</div>
+          </div>
+          <div class="bridge-step">
+            <div class="label">- 협찬비</div>
+            <div class="value bad" id="bridgeSponsor">₩0</div>
+            <div class="bridge-op" id="bridgeSponsorNote">출고일 기준 협찬 제품 원가 + 배송비</div>
           </div>
           <div class="bridge-step">
             <div class="label">= 고정비 전 순수익</div>
@@ -630,7 +642,7 @@
         <div class="data-view-panel" data-panel="daily-profit">
           <div class="data-table-scroll">
             <table class="data-table">
-              <thead><tr><th>날짜</th><th>요일</th><th>일 매출</th><th>자사몰+네이버 순이익</th><th>주문 순이익률</th><th>총 광고비</th><th>운영 변동비 11.09%</th><th>일 순수익</th><th>일 BEP 달성률</th></tr></thead>
+              <thead><tr><th>날짜</th><th>요일</th><th>일 매출</th><th>자사몰+네이버 순이익</th><th>주문 순이익률</th><th>총 광고비</th><th>협찬비</th><th>운영 변동비 11.09%</th><th>일 순수익</th><th>일 BEP 달성률</th></tr></thead>
               <tbody id="dailyProfitRows"></tbody>
             </table>
           </div>
@@ -6795,6 +6807,11 @@ mtd_achievement_rate =
         // 2026-11-20: CRM 메시지 비용(솔라피 문자·카카오 비즈월렛, VAT 제외)도 마케팅비로 차감
         const crmMessage = Number(row.crmMessage || 0);
         const adSpend = metaAd + googleAd + naverSearchAd + crmMessage;
+        // 2026-12-16: 협찬비(제품 원가+배송비)는 광고비와 섞지 않고 따로 뺀다. 12/16 출고일부터.
+        // 모르는 날(null)은 0원으로 보지 않고 「확인 필요」로 표시한다.
+        const sponsorApplied = row.sponsorSource !== undefined;
+        const sponsorKnown = sponsorApplied && row.sponsorSource === "complete" && row.sponsorCost != null;
+        const sponsorCost = sponsorKnown ? Number(row.sponsorCost) : null;
         const commerceContribution = row.imweb + row.naver;
         const apiRevenue = Number(row.selfRevenueApi || 0) + Number(row.naverRevenueApi || 0);
         const revenueBasis = apiRevenue > 0 ? apiRevenue : Number(row.revenue || 0);
@@ -6809,9 +6826,12 @@ mtd_achievement_rate =
           naverSearchAd,
           crmMessage,
           adSpend,
+          sponsorApplied,
+          sponsorKnown,
+          sponsorCost,
           operatingVariableCost,
           commerceContribution,
-          dailyNet: commerceContribution - adSpend - operatingVariableCost
+          dailyNet: commerceContribution - adSpend - (sponsorCost || 0) - operatingVariableCost
         };
       });
       const revenue = enrichedRows.reduce((sum, row) => sum + Number(row.revenue || 0), 0);
@@ -6825,6 +6845,15 @@ mtd_achievement_rate =
       const googleAdsSpend = enrichedRows.reduce((sum, row) => sum + row.googleAd, 0);
       const naverSearchAdSpend = enrichedRows.reduce((sum, row) => sum + row.naverSearchAd, 0);
       const crmMessageSpend = enrichedRows.reduce((sum, row) => sum + row.crmMessage, 0);
+      const sponsorRows = enrichedRows.filter(row => row.sponsorKnown);
+      const sponsor = {
+        appliedDays: enrichedRows.filter(row => row.sponsorApplied).length,
+        unknownDays: enrichedRows.filter(row => row.sponsorApplied && !row.sponsorKnown).map(row => row.day),
+        cost: sponsorRows.reduce((sum, row) => sum + row.sponsorCost, 0),
+        product: sponsorRows.reduce((sum, row) => sum + Number(row.sponsorProduct || 0), 0),
+        shipping: sponsorRows.reduce((sum, row) => sum + Number(row.sponsorShipping || 0), 0),
+        shipments: sponsorRows.reduce((sum, row) => sum + Number(row.sponsorShipments || 0), 0)
+      };
       const measuredOrderCost = revenue - commerceContribution;
       const imwebDeliveryFee = enrichedRows.reduce((sum, row) => sum + Number(row.imwebDeliveryFee || 0), 0);
       const naverDeliveryFee = enrichedRows.reduce((sum, row) => sum + Number(row.naverDeliveryFee || 0), 0);
@@ -6858,6 +6887,7 @@ mtd_achievement_rate =
         googleAdsSpend,
         naverSearchAdSpend,
         crmMessageSpend,
+        sponsor,
         measuredOrderCost,
         imwebDeliveryFee,
         naverDeliveryFee,
@@ -6867,6 +6897,13 @@ mtd_achievement_rate =
         sourceCounts,
         qualityCounts
       };
+    }
+
+    // 협찬비 표시: 적용 전이면 「12/16부터」, 모르는 날만 있으면 「확인 필요」, 섞이면 금액 옆에 표시
+    function sponsorText(sponsor, value, format = won) {
+      if (!sponsor.appliedDays) return "12/16부터";
+      if (sponsor.unknownDays.length === sponsor.appliedDays) return "협찬비 확인 필요";
+      return sponsor.unknownDays.length ? `${format(value)} · ${sponsor.unknownDays.join("·")}일 확인 필요` : format(value);
     }
 
     function previousMonthKey(monthKey) {
@@ -7052,7 +7089,7 @@ mtd_achievement_rate =
         ? `${monthMeta.label} 1일~${effectiveDay}일 일 매출과 누적 매출입니다. 날짜 행을 누르면 그 날의 매출·원가·수수료·배송비·광고비 상세 분해를 볼 수 있습니다.`
         : `${monthMeta.label}은 아직 확정 매출 데이터가 없습니다. ${monthMeta.emptyState}`;
       dataViewNotes["daily-profit"] = hasRows
-        ? "일 순수익은 자사몰+네이버 순이익에서 광고비와 매출기준 운영 변동비 11.09%를 차감한 값입니다. 주문 순이익률(=주문 순이익÷매출)이 날마다 다른 것이 순수익 편차의 주원인이며, 날짜 행을 누르면 근거 데이터를 상세 표로 확인할 수 있습니다."
+        ? "일 순수익은 자사몰+네이버 순이익에서 광고비, 협찬비(12/16부터), 매출기준 운영 변동비 11.09%를 차감한 값입니다. 주문 순이익률(=주문 순이익÷매출)이 날마다 다른 것이 순수익 편차의 주원인이며, 날짜 행을 누르면 근거 데이터를 상세 표로 확인할 수 있습니다."
         : `${monthMeta.label}은 아직 확정 순수익 데이터가 없습니다. ${monthMeta.emptyState}`;
       dataViewNotes["weekday-comparison"] = hasRows
         ? "같은 요일끼리 주차별 매출과 순수익을 비교합니다. 예: 월요일은 1주차 월요일, 2주차 월요일, 3주차 월요일 순서로 봅니다."
@@ -7063,7 +7100,7 @@ mtd_achievement_rate =
 
       if (!hasRows) {
         document.getElementById("dailySalesRows").innerHTML = `<tr><td colspan="6">${monthMeta.emptyState}</td></tr>`;
-        document.getElementById("dailyProfitRows").innerHTML = `<tr><td colspan="9">${monthMeta.emptyState}</td></tr>`;
+        document.getElementById("dailyProfitRows").innerHTML = `<tr><td colspan="10">${monthMeta.emptyState}</td></tr>`;
         document.getElementById("weekdayComparisonHead").innerHTML = "<tr><th>요일</th><th>비교 데이터</th></tr>";
         document.getElementById("weekdayComparisonRows").innerHTML = `<tr><td colspan="2">${monthMeta.emptyState}</td></tr>`;
         document.getElementById("weeklyComparisonRows").innerHTML = `<tr><td colspan="9">${monthMeta.emptyState}</td></tr>`;
@@ -7100,6 +7137,7 @@ mtd_achievement_rate =
             <td>${won(row.commerceContribution)}</td>
             <td class="${contributionRate >= 0.42 ? "good" : contributionRate < 0.38 ? "bad" : ""}">${percent(contributionRate)}</td>
             <td>${won(row.adSpend)}</td>
+            <td>${!row.sponsorApplied ? `<span class="muted-cell">-</span>` : row.sponsorKnown ? `${won(row.sponsorCost)} <span class="muted-cell">(${Number(row.sponsorShipments || 0)}건)</span>` : `<span class="bad">확인 필요</span>`}</td>
             <td>${won(row.operatingVariableCost)}</td>
             <td class="${row.dailyNet >= 0 ? "good" : "bad"}">${won(row.dailyNet)}</td>
             <td>${percent(dailyBepRate)}</td>
@@ -7187,7 +7225,9 @@ mtd_achievement_rate =
       const contrib = iw.contrib + nv.contrib;
       const adTotal = ads.meta + ads.google + ads.naver + Number(ads.crm || 0);
       const opv = pay * operatingVariableRate;
-      const net = contrib - adTotal - opv;
+      const sponsor = detail.sponsor;
+      const sponsorKnown = !!sponsor && sponsor.source === "complete" && sponsor.cost != null;
+      const net = contrib - adTotal - (sponsorKnown ? Number(sponsor.cost) : 0) - opv;
       const boxes = iw.orders + nv.orders;
       const buyers = iw.buyers + nv.buyers;
       const rate = value => pay > 0 ? percent(value / pay) : "-";
@@ -7246,6 +7286,9 @@ mtd_achievement_rate =
                 <tr><td>− 택배·물류비</td><td>${won(dfee)}</td><td>${rate(dfee)}</td><td>박스당 ${won(boxes > 0 ? dfee / boxes : 0)} × ${boxes}박스 (자사몰 ${iw.orders} · 네이버 ${nv.orders})</td></tr>
                 <tr class="total-row"><td>= 주문 순이익</td><td class="${contrib >= 0 ? "good" : "bad"}">${won(contrib)}</td><td>${rate(contrib)}</td><td>자사몰 ${won(iw.contrib)} + 네이버 ${won(nv.contrib)}</td></tr>
                 <tr><td>− 광고비</td><td>${won(adTotal)}</td><td>${rate(adTotal)}</td><td>메타 ${won(ads.meta)} · 구글 ${won(ads.google)} · 네이버 검색 ${won(ads.naver)} · CRM 메시지 ${won(Number(ads.crm || 0))}</td></tr>
+                ${!sponsor ? "" : sponsorKnown
+                  ? `<tr><td>− 협찬비</td><td>${won(sponsor.cost)}</td><td>${rate(sponsor.cost)}</td><td>제품 원가 ${won(sponsor.product)} + 배송비 ${won(sponsor.shipping)} (${sponsor.shipments}건) · 출고일 기준</td></tr>`
+                  : `<tr><td>− 협찬비</td><td class="bad">확인 필요</td><td>-</td><td>출고 금액 확인 전이라 아래 순수익은 협찬비를 빼기 전 값입니다</td></tr>`}
                 <tr><td>− 운영 변동비 11.09%</td><td>${won(opv)}</td><td>11.09%</td><td>부가세 10/110(9.09%) + 기타 마케팅·물류 2% (매출 기준)</td></tr>
                 <tr class="total-row"><td>= 일 순수익 (고정비 전)</td><td class="${net >= 0 ? "good" : "bad"}">${won(net)}</td><td>${rate(net)}</td><td>대시보드 일 순수익과 동일</td></tr>
               </tbody>
@@ -7320,6 +7363,7 @@ mtd_achievement_rate =
         googleAdsSpend,
         naverSearchAdSpend,
         crmMessageSpend,
+        sponsor,
         measuredOrderCost,
         imwebDeliveryFee,
         naverDeliveryFee,
@@ -7352,6 +7396,11 @@ mtd_achievement_rate =
       document.getElementById("fGoogleAdsSpend").textContent = asText(hasRows ? googleAdsSpend : null);
       document.getElementById("fNaverSearchAdSpend").textContent = asText(hasRows ? naverSearchAdSpend : null);
       document.getElementById("fCrmMessageSpend").textContent = asText(hasRows ? crmMessageSpend : null);
+      document.getElementById("fSponsorCost").textContent = hasRows ? sponsorText(sponsor, sponsor.cost) : noDataText;
+      document.getElementById("fSponsorProduct").textContent = hasRows ? sponsorText(sponsor, sponsor.product) : noDataText;
+      document.getElementById("fSponsorShipping").textContent = hasRows ? sponsorText(sponsor, sponsor.shipping) : noDataText;
+      document.getElementById("fSponsorShippingLabel").textContent = hasRows && sponsor.appliedDays > sponsor.unknownDays.length
+        ? `└ 협찬 배송비 (${sponsor.shipments}건)` : "└ 협찬 배송비";
       document.getElementById("fOperatingVariableCost").textContent = asText(hasRows ? operatingVariableCost : null);
       document.getElementById("fNetProfit").textContent = asText(hasRows ? mtdNet : null);
       document.getElementById("fMtdTargetLabel").textContent = `${effectiveDay}일 누적 BEP 목표`;
@@ -7368,6 +7417,11 @@ mtd_achievement_rate =
       document.getElementById("googleAdsSpend").textContent = asText(hasRows ? googleAdsSpend : null);
       document.getElementById("naverSearchAdSpend").textContent = asText(hasRows ? naverSearchAdSpend : null);
       document.getElementById("crmMessageSpend").textContent = asText(hasRows ? crmMessageSpend : null);
+      document.getElementById("sponsorCost").textContent = hasRows ? sponsorText(sponsor, sponsor.cost) : noDataText;
+      document.getElementById("sponsorProduct").textContent = hasRows ? sponsorText(sponsor, sponsor.product) : noDataText;
+      document.getElementById("sponsorShipping").textContent = hasRows ? sponsorText(sponsor, sponsor.shipping) : noDataText;
+      document.getElementById("sponsorShipments").textContent = hasRows
+        ? sponsorText(sponsor, sponsor.shipments, value => `${value.toLocaleString("ko-KR")}건`) : noDataText;
       document.getElementById("selectedDayRevenue").textContent = asText(selectedDayRevenue);
       document.getElementById("totalRevenue").textContent = asText(hasRows ? revenue : null);
       document.getElementById("totalContribution").textContent = asText(hasRows ? commerceContribution : null);
@@ -7381,6 +7435,12 @@ mtd_achievement_rate =
       document.getElementById("bridgeOperatingVariableCost").textContent = asText(hasRows ? operatingVariableCost : null);
       document.getElementById("bridgeContribution").textContent = asText(hasRows ? commerceContribution : null);
       document.getElementById("bridgeAds").textContent = asText(hasRows ? totalAdSpend : null);
+      document.getElementById("bridgeSponsor").textContent = hasRows ? sponsorText(sponsor, sponsor.cost) : noDataText;
+      document.getElementById("bridgeSponsorNote").textContent = !hasRows ? monthMeta.emptyState
+        : !sponsor.appliedDays ? "2026-12-16 출고분부터 계산합니다"
+        : sponsor.unknownDays.length === sponsor.appliedDays ? `${sponsor.unknownDays.join("·")}일은 금액 확인 전이라 순수익에서 빼지 않았습니다`
+        : `제품 원가 ${won(sponsor.product)} + 배송비 ${won(sponsor.shipping)} (${sponsor.shipments}건)`
+          + (sponsor.unknownDays.length ? ` · ${sponsor.unknownDays.join("·")}일은 금액 확인 전이라 순수익에서 빼지 않았습니다` : "");
       document.getElementById("bridgeAdsNote").textContent = hasRows
         ? `Meta ${won(metaAdSpend)} · Google Ads ${won(googleAdsSpend)} · Naver SearchAd ${won(naverSearchAdSpend)} · CRM 메시지 ${won(crmMessageSpend)}`
         : monthMeta.emptyState;

@@ -70,7 +70,10 @@ def fetch_rows(database_url, month, through_date=None):
                      where nv.report_date = daily_source.report_date
                    ), false),
                    round(coalesce(crm_message_spend, 0))::bigint,
-                   coalesce(crm_message_spend_source, 'missing')
+                   coalesce(crm_message_spend_source, 'missing'),
+                   round(sponsor_cost)::bigint, round(sponsor_product_cost)::bigint,
+                   round(sponsor_shipping_cost)::bigint, sponsor_shipments,
+                   coalesce(sponsor_cost_source, 'missing')
             from (
               select source_rows.*,
                      coalesce(gauge_rows.data_quality_bucket, 'UNKNOWN') as data_quality_bucket
@@ -90,7 +93,8 @@ def fetch_rows(database_url, month, through_date=None):
 def render_block(month, rows):
     entries = []
     quality_counts = {}
-    for (d, pay, ipay, npay, ic, nc, meta, google, nsa, idf, ndf, tdf, ms, gs, ns, q, _nu, _nue, crm, crms) in rows:
+    for (d, pay, ipay, npay, ic, nc, meta, google, nsa, idf, ndf, tdf, ms, gs, ns, q, _nu, _nue, crm, crms,
+         sp, sp_product, sp_shipping, sp_count, sps) in rows:
         quality_counts[q] = quality_counts.get(q, 0) + 1
         entry = {
             "day": d, "revenue": num(pay), "selfRevenueApi": num(ipay), "naverRevenueApi": num(npay),
@@ -101,6 +105,12 @@ def render_block(month, rows):
             # 2026-11-20 CRM 메시지 비용(솔라피+카카오 비즈월렛, VAT 제외)도 마케팅비로 차감
             "crmMessage": num(crm), "crmSource": crms,
         }
+        # 2026-12-16 대표 지시: 협찬비(제품 원가+배송비)를 광고비와 섞지 않고 따로 뺀다. 12/16 출고일부터.
+        # 모르는 날은 0이 아니라 null → 화면 「협찬비 확인 필요」.
+        if sps != "not_applied":
+            opt = lambda v: None if v is None else num(v)
+            entry.update({"sponsorCost": opt(sp), "sponsorProduct": opt(sp_product), "sponsorShipping": opt(sp_shipping),
+                          "sponsorShipments": opt(sp_count), "sponsorSource": sps})
         lines = ",\n".join(
             f'                              "{k}": {json.dumps(v, ensure_ascii=False)}' for k, v in entry.items()
         )
@@ -142,6 +152,11 @@ def validate_crm_message_spend_contract(month, rows):
             + " — python3 /Users/junho/Documents/codex/scripts/collect_crm_message_spend.py"
             " --start-date <D> --end-date <D> --allow-db-write"
         )
+
+
+def sponsor_cost_need_check(month, rows):
+    """협찬비를 아직 모르는 날(12/16부터). 게시는 막지 않고 화면에 「확인 필요」로 남긴다."""
+    return [f"{month}-{int(r[0]):02d}({r[24]})" for r in rows if r[24] in ("missing", "partial")]
 
 
 def validate_row_coverage(month, rows, now=None):
@@ -263,6 +278,10 @@ def main():
     validate_naver_unmatched_profit_contract(args.month, rows)
     validate_crm_message_spend_contract(args.month, rows)
     validate_row_coverage(args.month, rows)
+    need_check = sponsor_cost_need_check(args.month, rows)
+    if need_check:
+        print("협찬비 확인 필요: " + ", ".join(need_check) + " — 0원으로 계산하지 않음. 6번 세션 파일 확인 뒤 "
+              "codex/scripts/today_brief/tools/r1_sponsor_cost_load.py --dates <D> --allow-db-write")
     block, quality_str = render_block(args.month, rows)
     update_html(
         Path(args.html),

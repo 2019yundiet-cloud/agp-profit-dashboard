@@ -413,6 +413,9 @@ def build_month_detail(
                round(meta_ad_spend)::bigint meta, round(google_ads_spend)::bigint google,
                round(naver_searchad_spend)::bigint nsa,
                round(coalesce(crm_message_spend, 0))::bigint crm,
+               round(sponsor_cost)::bigint sp, round(sponsor_product_cost)::bigint sp_product,
+               round(sponsor_shipping_cost)::bigint sp_shipping, sponsor_shipments sp_count,
+               coalesce(sponsor_cost_source, 'missing') sp_source,
                round(imweb_delivery_fee)::bigint idf, round(naver_delivery_fee)::bigint ndf,
                round(imweb_payment_amount)::bigint ipay, round(naver_payment_amount)::bigint npay,
                round(imweb_contribution)::bigint ic, round(naver_contribution)::bigint nc
@@ -776,6 +779,10 @@ def build_month_detail(
             "products": [[name, c["qty"], c["buyers"], c["amt"], c["cogs"], c["iAmt"], c["nAmt"]] for name, c in cats],
             "notes": notes,
         }
+        # 협찬비는 광고비(ads)와 따로 둔다. 12/16 출고일부터, 모르는 날은 null(0원 아님).
+        if g.get("sp_source", "not_applied") != "not_applied":
+            detail["sponsor"] = {"cost": g["sp"], "product": g["sp_product"], "shipping": g["sp_shipping"],
+                                 "shipments": g["sp_count"], "source": g["sp_source"]}
 
         for ch_name in ("imweb", "naver"):
             ch = detail[ch_name]

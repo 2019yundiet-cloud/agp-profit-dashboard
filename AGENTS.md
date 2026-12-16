@@ -35,6 +35,14 @@
 4. `tools/test_*.py` 전체 실행 — 완결성 테스트의 기준일 하드코딩(`latest_dashboard_basis`)도
    새 기준일로 함께 갱신할 것 (8/9 갱신 때 누락돼 suite가 깨진 전례 있음).
 
+## 협찬비 (2026-12-16 대표 지시, 12/16 출고일부터)
+
+- 협찬비 = 출고일 기준 협찬 제품 원가 + 1건 배송비 × 배송 건수. 광고비(`total_ad_spend`·ROAS)와 **섞지 않고**
+  순수익에서 따로 뺀다. 원천은 `fact_sponsor_cost_daily` → `mart_daily_profit_gauge_source.sponsor_*`.
+- 파일이 없거나 덜 된 날은 0원이 아니라 `null` → 화면 「협찬비 확인 필요」(그날 순수익은 빼기 전 값).
+- 12/15까지의 날짜에는 협찬비를 넣지 않는다(이미 게시한 숫자 유지).
+- 11.09% 안의 「기타 마케팅비 1%」는 대표 결정 전까지 바꾸지 않는다.
+
 ## 기타 확정 사항
 
 - 고정비 정본은 `dim_agp_fixed_cost_monthly`(DB)와 index.html `fixedCostsByMonth`가 동일 값.
