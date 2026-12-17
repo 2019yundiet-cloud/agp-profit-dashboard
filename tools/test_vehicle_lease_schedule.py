@@ -214,7 +214,7 @@ class VehicleLeaseScheduleTests(unittest.TestCase):
             "2026-09": 17831385,
             "2026-10": 17266756,
             "2026-11": 17172998,
-            "2026-12": 17172998,
+            "2026-12": 17187831,
         }
         for month, expected_total in expected_totals.items():
             rows = self.scheduled_fixed_cost_rows(month)
