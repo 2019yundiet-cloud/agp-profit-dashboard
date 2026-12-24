@@ -110,7 +110,7 @@ class VehicleLeaseScheduleTests(unittest.TestCase):
             self.assertEqual(actual, expected)
 
     def test_vehicle_schedule_changes_bmw_amount_from_september(self):
-        june_period, july_period, september_period, november_period = self.lease_schedule
+        june_period, july_period, september_period, november_period, december_period = self.lease_schedule
         self.assertEqual(june_period["effectiveFrom"], "2026-06")
         self.assertEqual(june_period["effectiveTo"], "2026-06")
         self.assertEqual(sum(amount for _, amount in june_period["rows"]), 2419333)
@@ -124,7 +124,10 @@ class VehicleLeaseScheduleTests(unittest.TestCase):
         self.assertEqual(sum(amount for _, amount in september_period["rows"]), 2179568)
         self.assertIn(["차량 리스 · BMW (윤준호 차량)", 678028], september_period["rows"])
         self.assertEqual(november_period["effectiveFrom"], "2026-11")
-        self.assertIsNone(november_period["effectiveTo"])
+        self.assertEqual(november_period["effectiveTo"], "2026-11")
+        self.assertEqual(december_period["effectiveFrom"], "2026-12")
+        self.assertIsNone(december_period["effectiveTo"])
+        self.assertEqual(sum(amount for _, amount in december_period["rows"]), 1966945)  # 12/24 통장 실출금 대조
         self.assertEqual(sum(amount for _, amount in november_period["rows"]), 1998240)
         self.assertNotIn(["차량 리스 · KB (아빠 차량, 인상)", 947140], november_period["rows"])
         self.assertIn(["차량 리스 · KB (아빠 차량, 계속)", 813840], november_period["rows"])  # 11/2 출금 확인, 대표 11/11
@@ -214,7 +217,7 @@ class VehicleLeaseScheduleTests(unittest.TestCase):
             "2026-09": 17831385,
             "2026-10": 17266756,
             "2026-11": 17172998,
-            "2026-12": 17187831,
+            "2026-12": 17563613,
         }
         for month, expected_total in expected_totals.items():
             rows = self.scheduled_fixed_cost_rows(month)
