@@ -138,9 +138,14 @@ class VehicleLeaseScheduleTests(unittest.TestCase):
             [
                 {
                     "effectiveFrom": "2026-06",
-                    "effectiveTo": None,
+                    "effectiveTo": "2026-11",
                     "rows": [["차량 보험비", 300000]],
-                }
+                },
+                {
+                    "effectiveFrom": "2026-12",
+                    "effectiveTo": None,
+                    "rows": [["차량 보험비", 222184]],
+                },
             ],
         )
         for month in ("2026-06", "2026-07"):
@@ -217,7 +222,7 @@ class VehicleLeaseScheduleTests(unittest.TestCase):
             "2026-09": 17831385,
             "2026-10": 17266756,
             "2026-11": 17172998,
-            "2026-12": 17563613,
+            "2026-12": 17485797,
         }
         for month, expected_total in expected_totals.items():
             rows = self.scheduled_fixed_cost_rows(month)
